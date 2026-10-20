@@ -1,6 +1,6 @@
-# Local Postman, native (v2.0 prototype)
+# Local Postman (native)
 
-The SwiftUI rewrite of the web app in the repo root. It reads and writes the same `~/.local-postman` files in the same format, so the two can run side by side while this one replaces the other.
+The SwiftUI app. It replaced the Next.js web app, which was removed in v2.1, and still reads and writes `~/.local-postman` in the format the web app used.
 
 ## Run it
 
@@ -54,6 +54,7 @@ A certificate that fails only Apple's 825-day validity rule is accepted, since i
 - **Double-click a collection to collapse it.** Rename it, or a request, from the right-click menu; a request can also be renamed by double-clicking it.
 - **A history entry can be copied** as a cURL command or as the whole request and response, for pasting to a colleague. Both are exactly what was sent, credentials included.
 - **Large bodies stay fast.** Bodies are shown in a native text view with JSON/HTML syntax colours and ⌘F find. Formatting runs off the main thread and keeps keys in the server's order.
+- **Search the response.** The field beside the view picker highlights every case-insensitive match in Pretty, Raw or Headers; Return and Shift-Return step through them, Esc clears.
 - **Appearance follows macOS** (or is forced to Light or Dark under View ▸ Appearance). The web app's three themes are gone.
 - **The URL bar shows what will actually be sent** under it, and warns about any `{{variable}}` that isn't defined.
 - **History can be filtered**, and a replay opens its result.
@@ -73,7 +74,7 @@ A certificate that fails only Apple's 825-day validity rule is accepted, since i
 | ⌘Y | Show/hide history |
 | ⇧⌘↩ | Maximise/restore the response |
 | ⌘\\ | Stacked / side-by-side layout |
-| ⇧⌘R | Reload from disk (after editing files by hand, or using the web app) |
+| ⇧⌘R | Reload from disk (after editing files by hand) |
 | ⌘F | Find in a body |
 
 ## Known gaps in the prototype
@@ -81,5 +82,4 @@ A certificate that fails only Apple's 825-day validity rule is accepted, since i
 - **⌘\\ needs a US-style backslash.** On a Czech layout use the toolbar's layout button instead.
 - **A multi-megabyte body is still not free to edit.** Typing into a 2 MB body costs about 20 ms a keystroke; an ordinary body costs nothing measurable.
 - No app icon.
-- If the web app and this app are both open, the last one to save a collection wins. Use ⇧⌘R to pick up changes made by the other.
-- Passwords are still kept in `secrets.json`. They move to the Keychain once the web app is retired, so the web app keeps working until then.
+- Passwords are still kept in `secrets.json`. Now that the web app is gone, nothing stops them moving to the Keychain.

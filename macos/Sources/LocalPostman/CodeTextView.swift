@@ -17,6 +17,10 @@ struct CodeTextView: NSViewRepresentable {
     var language: CodeLanguage = .plain
     var isEditable = true
     var wraps = true
+    /// Highlighted in place; `activeMatch` is scrolled to and marked more strongly.
+    var search = ""
+    var activeMatch = 0
+    var onMatchCount: ((Int) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -89,6 +93,7 @@ struct CodeTextView: NSViewRepresentable {
             coordinator.language = language
             coordinator.highlightNow()
         }
+        coordinator.applySearch(search, active: activeMatch, force: force)
     }
 
     private func setWrapping(_ wraps: Bool, view: NSTextView, scroll: NSScrollView) {
@@ -117,6 +122,7 @@ struct CodeTextView: NSViewRepresentable {
         var language: CodeLanguage = .plain
         var wraps = true
         private var pending: DispatchWorkItem?
+        private var searched: (text: String, query: String, active: Int)?
 
         init(_ parent: CodeTextView) {
             self.parent = parent
@@ -171,6 +177,35 @@ struct CodeTextView: NSViewRepresentable {
             let clamped = NSIntersectionRange(dirty, NSRange(location: 0, length: text.length))
             let lines = text.paragraphRange(for: NSRange(location: clamped.location, length: clamped.length))
             SyntaxHighlighter.apply(language, to: storage, in: lines)
+        }
+
+        /// Temporary attributes, so the matches sit on top of the syntax colours
+        /// without touching the text storage, and re-colouring does not erase them.
+        func applySearch(_ query: String, active: Int, force: Bool) {
+            guard let textView, let layout = textView.layoutManager else { return }
+            let text = textView.string
+            if !force, let searched, searched.query == query, searched.active == active, sameBytes(searched.text, text) {
+                return
+            }
+            let textChanged = searched.map { $0.query != query || !sameBytes($0.text, text) } ?? true
+            searched = (text, query, active)
+
+            let whole = NSRange(location: 0, length: (text as NSString).length)
+            layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: whole)
+            let matches = searchMatches(in: text, query: query)
+            for (index, range) in matches.enumerated() {
+                let color = index == active ? NSColor.findHighlightColor : NSColor.findHighlightColor.withAlphaComponent(0.3)
+                layout.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: range)
+            }
+            if matches.indices.contains(active) {
+                textView.scrollRangeToVisible(matches[active])
+            }
+            if textChanged {
+                let count = matches.count
+                let report = parent.onMatchCount
+                // Reported after this update, since it changes the parent's state.
+                DispatchQueue.main.async { report?(count) }
+            }
         }
 
         func highlightNow() {

@@ -331,3 +331,19 @@ private func dedent(_ block: String) -> [String] {
     guard let shared else { return lines }
     return lines.map { String($0.dropFirst(shared)) }
 }
+
+/// Every case-insensitive occurrence of `query` in `text`, in order, as UTF-16
+/// ranges so they can be handed straight to an NSTextView. Matches do not overlap.
+public func searchMatches(in text: String, query: String) -> [NSRange] {
+    guard !query.isEmpty else { return [] }
+    let haystack = text as NSString
+    var matches: [NSRange] = []
+    var from = 0
+    while from < haystack.length {
+        let found = haystack.range(of: query, options: .caseInsensitive, range: NSRange(location: from, length: haystack.length - from))
+        if found.location == NSNotFound { break }
+        matches.append(found)
+        from = NSMaxRange(found)
+    }
+    return matches
+}

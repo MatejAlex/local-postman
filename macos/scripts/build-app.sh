@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="2.0"
+VERSION="2.1"
 APP="dist/Local Postman.app"
 
 swift build -c release --product LocalPostman

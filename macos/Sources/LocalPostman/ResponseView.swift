@@ -107,6 +107,9 @@ private struct LoadedResponse: View {
     @State private var pretty: String?
     @State private var wrap = true
     @State private var copied = false
+    @State private var query = ""
+    @State private var activeMatch = 0
+    @State private var codeMatchCount = 0
 
     init(response: ApiResponse, isMaximized: Bool, onToggleMaximize: (() -> Void)?) {
         self.response = response
@@ -147,6 +150,8 @@ private struct LoadedResponse: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onChange(of: query) { activeMatch = 0 }
+        .onChange(of: tab) { activeMatch = 0 }
         .task(id: response.body) {
             // Formatting a large body is real work; do it off the main thread.
             let body = response.body
@@ -215,9 +220,46 @@ private struct LoadedResponse: View {
         }
     }
 
+    private var matchCount: Int {
+        switch tab {
+        case .preview: 0
+        case .pretty, .raw: codeMatchCount
+        case .headers: response.headers.reduce(0) { $0 + searchMatches(in: $1.key, query: query).count + searchMatches(in: $1.value, query: query).count }
+        }
+    }
+
+    private func step(_ by: Int) {
+        guard matchCount > 0 else { return }
+        activeMatch = (activeMatch + by + matchCount) % matchCount
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            if !query.isEmpty {
+                Text(matchCount == 0 ? "0" : "\(activeMatch + 1)/\(matchCount)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            TextField("Search", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 150)
+                .onKeyPress(keys: [.return]) { press in
+                    step(press.modifiers.contains(.shift) ? -1 : 1)
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    query = ""
+                    return .handled
+                }
+        }
+        .disabled(tab == .preview)
+    }
+
     /// `compact` swaps the segmented tabs for a pop-up, for panes too narrow for both.
     private func controls(compact: Bool = false) -> some View {
         HStack(spacing: 12) {
+            searchField
+
             Group {
                 if compact {
                     viewPicker.pickerStyle(.menu)
@@ -266,14 +308,20 @@ private struct LoadedResponse: View {
             HTMLPreview(html: response.body)
         case .pretty:
             if let pretty {
-                CodeTextView(text: .constant(pretty.isEmpty ? "(empty body)" : pretty), language: language, isEditable: false, wraps: wrap)
+                CodeTextView(
+                    text: .constant(pretty.isEmpty ? "(empty body)" : pretty), language: language, isEditable: false, wraps: wrap,
+                    search: query, activeMatch: activeMatch, onMatchCount: { codeMatchCount = $0 }
+                )
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         case .raw:
-            CodeTextView(text: .constant(response.body.isEmpty ? "(empty body)" : response.body), language: .plain, isEditable: false, wraps: wrap)
+            CodeTextView(
+                text: .constant(response.body.isEmpty ? "(empty body)" : response.body), language: .plain, isEditable: false, wraps: wrap,
+                search: query, activeMatch: activeMatch, onMatchCount: { codeMatchCount = $0 }
+            )
         case .headers:
-            HeadersTable(headers: response.headers)
+            HeadersTable(headers: response.headers, search: query, activeMatch: activeMatch)
         }
     }
 }
@@ -282,6 +330,8 @@ struct HeadersTable: View {
     let headers: [String: String]
     /// Off when the table sits inside a scroll view of its own.
     var scrolls = true
+    var search = ""
+    var activeMatch = 0
 
     var body: some View {
         if headers.isEmpty {
@@ -295,15 +345,25 @@ struct HeadersTable: View {
         }
     }
 
+    /// Matches are numbered name before value, row by row, so the active one is the same hit the counter means.
     private var grid: some View {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-            ForEach(headers.keys.sorted(), id: \.self) { name in
+        let names = headers.keys.sorted()
+        var offsets: [String: Int] = [:]
+        var seen = 0
+        for name in names {
+            offsets[name] = seen
+            seen += searchMatches(in: name, query: search).count + searchMatches(in: headers[name] ?? "", query: search).count
+        }
+        return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+            ForEach(names, id: \.self) { name in
+                let first = offsets[name] ?? 0
+                let nameHits = searchMatches(in: name, query: search).count
                 GridRow(alignment: .firstTextBaseline) {
-                    Text(name)
+                    Text(highlighted(name, from: first))
                         .font(smallMonoFont.weight(.medium))
                         .foregroundStyle(Palette.accent)
                         .textSelection(.enabled)
-                    Text(headers[name] ?? "")
+                    Text(highlighted(headers[name] ?? "", from: first + nameHits))
                         .font(smallMonoFont)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -311,6 +371,24 @@ struct HeadersTable: View {
                 Divider()
             }
         }
+    }
+}
+
+extension HeadersTable {
+    /// `from` is the overall number of this text's first match.
+    fileprivate func highlighted(_ text: String, from: Int) -> AttributedString {
+        var result = AttributedString()
+        var cursor = text.startIndex
+        for (index, range) in searchMatches(in: text, query: search).enumerated() {
+            guard let match = Range(range, in: text) else { continue }
+            result += AttributedString(text[cursor..<match.lowerBound])
+            var hit = AttributedString(text[match])
+            hit.backgroundColor = Color(nsColor: .findHighlightColor).opacity(from + index == activeMatch ? 1 : 0.3)
+            result += hit
+            cursor = match.upperBound
+        }
+        result += AttributedString(text[cursor...])
+        return result
     }
 }
 

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PostmanCore
 
@@ -95,5 +96,24 @@ import Testing
     @Test func leavesOtherEscapesAlone() {
         // An escaped backslash before an n is a literal backslash-n, not a newline.
         #expect(breakingEscapedNewlines(#"{"path": "C:\\new", "q": "say \"hi\"", "t": "a\tb"}"#) == #"{"path": "C:\\new", "q": "say \"hi\"", "t": "a\tb"}"#)
+    }
+}
+
+@Suite struct SearchMatchesTests {
+    @Test func findsEveryMatchIgnoringCase() {
+        let matches = searchMatches(in: #"{"User_id": 1, "user_id": 2}"#, query: "user_ID")
+        #expect(matches == [NSRange(location: 2, length: 7), NSRange(location: 16, length: 7)])
+    }
+
+    @Test func emptyQueryMatchesNothing() {
+        #expect(searchMatches(in: "abc", query: "").isEmpty)
+    }
+
+    @Test func matchesDoNotOverlap() {
+        #expect(searchMatches(in: "aaaa", query: "aa").count == 2)
+    }
+
+    @Test func rangesAreUTF16() {
+        #expect(searchMatches(in: "😀x", query: "x") == [NSRange(location: 2, length: 1)])
     }
 }

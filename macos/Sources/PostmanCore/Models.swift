@@ -5,7 +5,7 @@ import Foundation
 // run side by side while one replaces the other. Every optional here is a field
 // that older collections do not have; the `…Value` accessors supply the default.
 
-public let appVersion = "2.0"
+public let appVersion = "2.1"
 
 public enum HTTPMethod: String, Codable, CaseIterable, Sendable {
     case GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS
