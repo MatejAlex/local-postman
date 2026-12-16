@@ -1,12 +1,13 @@
 ## What this is
 
-A native macOS API client (SwiftUI, macOS 26 / Xcode 26) in `macos/`.
-`macos/README.md` covers building, installing, the keyboard and the known gaps.
+A desktop API client in `electron/`: Electron, TypeScript and React, for macOS and Windows.
+`electron/README.md` covers building, packaging, the keyboard and the known gaps.
 
-**There is no web app any more.**
-Until v2.1 the repo root was a Next.js app run as a LaunchAgent on port 3010 through a `postman` script; the app, the LaunchAgent and the script were all removed in v2.1.
-It is in git history before that commit.
-Some Swift comments still say "the web app" - they explain why the JSON format and a few behaviours are what they are, and remain true.
+**There is no SwiftUI app and no web app any more.**
+Until v2.1 the repo root was a Next.js app run as a LaunchAgent on port 3010 through a `postman` script.
+From v2.1 to v3.0 it was a native macOS app in `macos/`, SwiftUI on macOS 26.
+Both are in git history before the commits that removed them, and `docs/superpowers/specs/` holds the design notes from that era.
+Some comments still explain a decision by pointing at "the web app" or the Swift app: they say why the JSON format and a few behaviours are what they are, and they remain true.
 
 ## Features
 
@@ -27,27 +28,38 @@ Deliberately absent: OAuth, server-launching, a connection pane, notifications/r
 7. **Response viewer** - status, time, size, and Pretty / Raw / Headers, plus an HTML Preview with JavaScript off.
 **A failed request still shows its response.** It only collapses to a bare message when nothing came back at all (status 0); a 401 or 500 shows the failure banner and the full body, because the server's own explanation is nearly always more specific than ours.
 A **search field** highlights every case-insensitive match in Pretty, Raw or Headers; Return / Shift-Return step through them, Esc clears.
-8. **History** - the last 50 sends, each inspectable and replayable.
+8. **History** - the last 50 sends, each inspectable and replayable, and copyable as a cURL command or as the whole exchange.
 
 ## Storage
 
 - Everything lives in `~/.local-postman` (overridable with `LOCAL_POSTMAN_DIR`): one `group-*.json` per collection, `history.json`, `secrets.json`.
 It sits outside the repo on purpose: history records whatever headers were sent, credentials included.
-- A fresh install with no JSON in that directory is seeded with one demo collection against `jsonplaceholder.typicode.com`, embedded in `Storage.swift`.
+The format has not changed since the web app, so a collection written by any version of this tool still loads.
+- A fresh install with no JSON in that directory is seeded with one demo collection against `jsonplaceholder.typicode.com`, embedded in `src/main/storage.ts`.
 - **Shareable collections**: a `group-*.json` never contains a Basic-auth password; those live in `secrets.json`, keyed by collection id or `collectionId/requestId`, and are split out on save and merged back on load.
 A password still inline from before v1.5 is lifted on the first load that sees it.
 **A bearer token is not covered** - in a header or a variable it is written into `group-*.json` like any other string. Blank it before handing the file over.
-`history.json` is never shareable.
+- **A collection's id must match its file name**, or it is refused with a note in the UI instead of loaded.
+Saving keys both the file and its secrets by `group.id`, so a collection someone sends you whose id names one of yours would otherwise overwrite it on the first save.
+Two files claiming one id: the first wins, the second is refused.
+- `history.json` is never shareable. It and `secrets.json` are written `0600`, which is a no-op on Windows, where only the user profile's ACLs protect them.
 
 ## Architecture
 
-- `macos/Sources/PostmanCore` - models, `{{variable}}` substitution, request resolution, the HTTP sender, the MCP client, storage with the `secrets.json` split, and the JSON/HTML/XML formatters and search. No UI imports; `swift test` runs on Linux. **Behaviour changes belong here, with a test.**
-- `macos/Sources/LocalPostman` - the SwiftUI layer. `AppModel` owns all state and persistence; views only read it and call into it.
-- Requests go straight out through `URLSession`; there is no proxy because there is no CORS. Manual redirects with cross-origin credential stripping and the 30 s timeout are in `HTTP.swift`.
+- `electron/src/core` - the behaviour: `{{variable}}` substitution, request resolution, the HTTP sender, the MCP client, and the JSON/HTML/XML formatters and search. `electron/src/shared` holds the zod schemas and the IPC contract. No Electron or React imports in `core`, so it runs under plain vitest. **Behaviour changes belong here, with a test.**
+- `electron/src/main` - the Electron main process: storage, the IPC handlers, the menu, and the transport. `electron/src/renderer` - React. `store.ts` owns all state and persistence; components only read it and call into it.
+- **Everything that touches the network or the disk runs in main**, and the renderer reaches it over a typed `contextBridge` surface. A renderer is still a browser and so still has CORS, which is what the Next.js app needed a proxy for; main has neither that nor a network hop.
+- The window runs with `contextIsolation`, `sandbox` and `webSecurity` all on. A sandboxed preload cannot `require()` out of `node_modules`, so the preload bundles everything it uses; see the comment in `electron.vite.config.ts` before changing that.
+- Requests go out through Electron's **`net.request`**, not `net.fetch` and not Node's `fetch`. `net.request` uses Chromium's network stack, so the macOS keychain and the Windows certificate store are trusted, private corporate CAs included. `net.fetch` is unusable here because with `redirect: "manual"` it rejects the whole request instead of returning the 3xx, and redirects are followed by hand so credentials can be dropped when a hop changes origin. The 30 s timeout lives in `src/core/http.ts`.
 - MCP: one call is several HTTP requests behind a session handshake. Both response framings (plain JSON and SSE) are understood. A JSON-RPC error becomes the response's `error` while the payload still fills the body; a tool that returns `isError` is a successful call and is left alone.
 
 ## Development
 
-- `macos/scripts/build-app.sh --install` builds, signs ad hoc and installs `/Applications/Local Postman.app`. Re-run it after each change.
-- `cd macos && swift build && swift test`.
-- The version is `appVersion` in `macos/Sources/PostmanCore/Models.swift` and `VERSION` in `macos/scripts/build-app.sh`; keep them in sync.
+```bash
+cd electron && npm install && npm run dev
+```
+
+- `npm run typecheck`, `npm test` - 64 vitest cases over the core and storage.
+- `npm run check:network` - the transport end to end under a real Electron runtime, against throwaway local servers. The vitest suite substitutes a fake transport and structurally cannot catch what this does; run it after touching `src/main/transport.ts` or the redirect handling.
+- `npm run package:mac`, `npm run package:win` - see `electron/README.md`, including why the Windows installer will not build on an Apple Silicon Mac.
+- The version is `APP_VERSION` in `src/shared/models.ts` and `version` in `package.json`; keep them in sync.

@@ -1,7 +1,9 @@
 # Local Postman (Electron)
 
 Cross-platform desktop API and MCP client built with Electron, React, TypeScript, and CodeMirror 6.
-Targets macOS and Windows while sharing the exact `~/.local-postman` on-disk format with the SwiftUI app.
+Targets macOS and Windows.
+
+It keeps the `~/.local-postman` format unchanged from the SwiftUI app it replaced in v3.0, and from the Next.js app before that, so an existing collection loads as it is.
 
 ## Development
 

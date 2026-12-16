@@ -7,11 +7,6 @@
 # Claude Code local settings
 .claude/
 
-# Swift package build output
-/macos/.build/
-/macos/.swiftpm/
-/macos/dist/
-
 # Electron build output
 /electron/node_modules/
 /electron/out/
