@@ -34,10 +34,35 @@ Run it after touching `src/main/transport.ts` or the redirect handling in `src/c
 ```bash
 cd electron
 npm run package:mac
+```
+
+```bash
+cd electron
 npm run package:win
 ```
 
-Output bundles are written to `electron/dist/`.
+Output goes to `electron/dist/`.
+`build/icon.png` is 1024x1024 and electron-builder derives the `.icns` and the `.ico` from it, so both platforms ship the same artwork.
+It came from the retired SwiftUI app's `AppIcon.icns`.
+
+### The Windows installer needs a machine that can run makensis
+
+`npm run package:win` produces the app itself on any platform, but the NSIS installer step does not run on an Apple Silicon Mac: electron-builder ships an x86-64 `makensis`, which fails to spawn with `Unknown system error -86`.
+
+Packaging the app without an installer works here and is enough to check that the Windows build is sound:
+
+```bash
+cd electron && npx electron-builder --win dir --x64
+```
+
+That writes `dist/win-unpacked/Local Postman.exe`, a real `PE32+ x86-64` binary.
+To get the `.exe` installer and the portable build, run `npm run package:win` on Windows or Linux, or in CI, or install Rosetta first so the bundled `makensis` can run:
+
+```bash
+softwareupdate --install-rosetta --agree-to-license
+```
+
+Neither build is code-signed. On Windows that means SmartScreen will warn on first run until the installer is signed with an Authenticode certificate.
 
 ## Networking and certificates
 
@@ -56,12 +81,19 @@ Adding it back leaves the preload asking for a module it can never load: it dies
 
 Data is stored in `~/.local-postman` (overridable via `LOCAL_POSTMAN_DIR`):
 
-- `group-<id>.json` - one file per collection
-- `history.json` - last 50 sends
+- `group-<id>.json` - one file per collection, shareable as it sits
+- `history.json` - last 50 sends, never shareable
 - `secrets.json` - Basic-auth passwords split out of collection files
 
-On macOS, `secrets.json` is written with mode `0600`.
-On Windows, POSIX `chmod 0600` is a no-op and does not restrict file permissions; keep the directory protected by your Windows user profile ACLs.
+A collection's id must match its file name.
+One that does not is refused with a note in the UI rather than loaded, because saving keys the file and its secrets by `group.id`: a collection handed to you whose id names one of yours would otherwise overwrite it on the first save.
+Two files claiming one id: the first wins and the second is refused the same way.
+
+`secrets.json` and `history.json` are both written with mode `0600`.
+History records whatever headers went out, credentials included, which is why it is locked down like the secrets and why it is the one file here you never pass on.
+A bearer token in a header or a variable is **not** covered by the secrets split and is written into the collection file like any other string; blank it before sharing.
+
+On Windows, POSIX `chmod 0600` is a no-op: neither file is restricted, and the only thing keeping them private is your user profile's ACLs.
 
 ## Keyboard
 
@@ -81,3 +113,6 @@ On Windows, POSIX `chmod 0600` is a no-op and does not restrict file permissions
 | Cmd/Ctrl+Shift+R | Reload from disk |
 | Cmd/Ctrl+, | Settings |
 | Cmd/Ctrl+F | Find in code editor / response |
+
+`Cmd/Ctrl+\` needs a US-style backslash and is out of reach on a Czech layout, on both platforms.
+The toolbar's layout button does the same thing.

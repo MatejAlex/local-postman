@@ -2,15 +2,30 @@ appId: com.localpostman.app
 productName: Local Postman
 directories:
     output: dist
+    buildResources: build
 files:
     - out/**/*
     - package.json
+# build/icon.png is 1024x1024; electron-builder derives the .icns and the .ico
+# from it, so both platforms ship the same artwork.
+icon: build/icon.png
+artifactName: ${productName}-${version}-${arch}.${ext}
 mac:
     category: public.app-category.developer-tools
     target:
-        - dir
-        - zip
+        - target: dir
+          arch: arm64
+        - target: zip
+          arch: arm64
 win:
     target:
-        - portable
-        - nsis
+        - target: nsis
+          arch: x64
+        - target: portable
+          arch: x64
+nsis:
+    # A developer tool lands on machines with opinions about where software
+    # goes, so let the installer be argued with rather than running one-click.
+    oneClick: false
+    allowToChangeInstallationDirectory: true
+    perMachine: false
