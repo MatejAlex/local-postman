@@ -1,0 +1,47 @@
+{
+    "name": "local-postman",
+    "version": "3.0.0",
+    "description": "Local Postman - native desktop API and MCP client",
+    "private": true,
+    "main": "./out/main/index.js",
+    "scripts": {
+        "dev": "electron-vite dev",
+        "build": "electron-vite build",
+        "preview": "electron-vite preview",
+        "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "package:mac": "npm run build && electron-builder --mac",
+        "package:win": "npm run build && electron-builder --win",
+        "check:network": "esbuild scripts/check-network.ts --bundle --platform=node --external:electron --alias:@core=./src/core --alias:@shared=./src/shared --outfile=out/check-network.js --log-level=error && electron out/check-network.js"
+    },
+    "dependencies": {
+        "@codemirror/commands": "^6.8.1",
+        "@codemirror/lang-html": "^6.4.9",
+        "@codemirror/lang-json": "^6.0.1",
+        "@codemirror/lang-xml": "^6.1.0",
+        "@codemirror/language": "^6.11.0",
+        "@codemirror/search": "^6.5.10",
+        "@codemirror/state": "^6.5.2",
+        "@codemirror/view": "^6.36.5",
+        "@lezer/highlight": "^1.2.1",
+        "lucide-react": "^0.511.0",
+        "react": "^19.1.0",
+        "react-dom": "^19.1.0",
+        "react-resizable-panels": "^2.1.7",
+        "zod": "^3.25.0",
+        "zustand": "^5.0.5"
+    },
+    "devDependencies": {
+        "@types/node": "^22.15.0",
+        "@types/react": "^19.1.0",
+        "@types/react-dom": "^19.1.0",
+        "@vitejs/plugin-react": "^4.5.0",
+        "electron": "^36.2.1",
+        "electron-builder": "^26.0.12",
+        "electron-vite": "^3.1.0",
+        "typescript": "^5.8.3",
+        "vite": "^6.3.5",
+        "vitest": "^3.1.4"
+    }
+}

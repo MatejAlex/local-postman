@@ -1,0 +1,16 @@
+appId: com.localpostman.app
+productName: Local Postman
+directories:
+    output: dist
+files:
+    - out/**/*
+    - package.json
+mac:
+    category: public.app-category.developer-tools
+    target:
+        - dir
+        - zip
+win:
+    target:
+        - portable
+        - nsis
