@@ -214,4 +214,35 @@ describe("FileStorage", () => {
         const stat = await fs.stat(path.join(dir, "secrets.json"))
         expect(stat.mode & 0o777).toBe(0o600)
     })
+    it("locks history.json down like secrets.json", async () => {
+        if (process.platform === "win32") {
+            return
+        }
+        await storage.saveHistory([])
+        await storage.flush()
+        const stat = await fs.stat(path.join(dir, "history.json"))
+        expect(stat.mode & 0o777).toBe(0o600)
+    })
+
+    it("refuses a collection whose id does not match its file name", async () => {
+        await fs.writeFile(
+            path.join(dir, "group-ours.json"),
+            JSON.stringify({ id: "group-theirs", name: "Shared", requests: [] }),
+            "utf8",
+        )
+        const snapshot = await storage.load()
+        expect(snapshot.groups.map((g) => g.id)).not.toContain("group-theirs")
+        expect(snapshot.problems.join(" ")).toContain("group-ours.json")
+        // The collection it names must not have been written over.
+        await expect(fs.stat(path.join(dir, "group-theirs.json"))).rejects.toThrow()
+    })
+
+    it("keeps only the first of two files claiming one id", async () => {
+        const body = (name: string) => JSON.stringify({ id: "group-dup", name, requests: [] })
+        await fs.writeFile(path.join(dir, "group-dup.json"), body("first"), "utf8")
+        await fs.writeFile(path.join(dir, "group-dup2.json"), body("second"), "utf8")
+        const snapshot = await storage.load()
+        expect(snapshot.groups.filter((g) => g.id === "group-dup")).toHaveLength(1)
+        expect(snapshot.problems.join(" ")).toContain("group-dup2.json")
+    })
 })

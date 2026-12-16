@@ -143,6 +143,16 @@ async function writeAtomicText(filePath: string, content: string): Promise<void>
     await fs.rename(tempPath, filePath)
 }
 
+/// Readable by its owner only. A no-op on Windows, where the file is left at
+/// whatever the user's profile grants.
+async function restrictToOwner(filePath: string): Promise<void> {
+    try {
+        await fs.chmod(filePath, 0o600)
+    } catch {
+        // Windows, or a filesystem without POSIX modes.
+    }
+}
+
 export class FileStorage {
     readonly directory: string
     private queue: Promise<void> = Promise.resolve()
@@ -174,6 +184,7 @@ export class FileStorage {
             const secrets = await this.readSecrets()
             const groups: RequestGroup[] = []
             const problems: string[] = []
+            const seenIds = new Set<string>()
             let lifted = false
 
             let files: string[] = []
@@ -194,6 +205,20 @@ export class FileStorage {
                     const parsedJson: unknown = JSON.parse(rawText)
                     const group = requestGroupSchema.parse(parsedJson)
                     const key = file.slice(0, -".json".length)
+                    // Loading keys secrets by file name but saving keys them by
+                    // group.id, so the two have to agree. A collection file is
+                    // made to be handed to someone else, and one whose id names
+                    // a different file would quietly overwrite that collection
+                    // on the first save and strand its secrets under the old key.
+                    if (group.id !== key) {
+                        problems.push(`${file}: its id is "${group.id}", so it was not loaded. Rename the file to ${group.id}.json, or change the id to ${key}.`)
+                        continue
+                    }
+                    if (seenIds.has(group.id)) {
+                        problems.push(`${file}: a collection with id "${group.id}" is already loaded, so this one was skipped.`)
+                        continue
+                    }
+                    seenIds.add(group.id)
                     if (liftInlinePasswords(group, key, secrets)) {
                         lifted = true
                         await writeAtomicJson(filePath, group)
@@ -264,6 +289,10 @@ export class FileStorage {
         return this.enqueue(async () => {
             await this.ensureDirectory()
             await writeAtomicJson(this.historyPath, history.slice(0, HISTORY_LIMIT))
+            // History records whatever headers went out, credentials included,
+            // so it is no less sensitive than secrets.json and is locked down
+            // the same way. It is the one file here that is never shareable.
+            await restrictToOwner(this.historyPath)
         })
     }
 
@@ -295,11 +324,7 @@ export class FileStorage {
 
     private async writeSecrets(secrets: SecretsMap): Promise<void> {
         await writeAtomicJson(this.secretsPath, secrets)
-        try {
-            await fs.chmod(this.secretsPath, 0o600)
-        } catch {
-            // chmod 0600 is a no-op on Windows.
-        }
+        await restrictToOwner(this.secretsPath)
     }
 
     private async readHistory(problems: string[]): Promise<HistoryItem[]> {
