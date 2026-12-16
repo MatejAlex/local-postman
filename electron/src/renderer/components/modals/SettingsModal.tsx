@@ -10,6 +10,7 @@ const APPEARANCE_OPTIONS: { id: Appearance; label: string }[] = [
     { id: "system", label: "Match System" },
     { id: "light", label: "Light" },
     { id: "dark", label: "Dark" },
+    { id: "black", label: "Black" },
 ]
 
 export function SettingsModal({ onClose }: SettingsModalProps) {

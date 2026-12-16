@@ -74,6 +74,8 @@ function handleMenuCommand(command: MenuCommand): void {
         store.setAppearance("light")
     } else if (command === "appearance-dark") {
         store.setAppearance("dark")
+    } else if (command === "appearance-black") {
+        store.setAppearance("black")
     }
 }
 

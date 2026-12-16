@@ -43,6 +43,7 @@ export const menuCommandSchema = z.enum([
     "appearance-system",
     "appearance-light",
     "appearance-dark",
+    "appearance-black",
 ])
 export type MenuCommand = z.infer<typeof menuCommandSchema>
 

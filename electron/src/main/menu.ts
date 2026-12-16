@@ -166,6 +166,10 @@ export function installApplicationMenu(): void {
                             label: "Dark",
                             click: makeCommandClick("appearance-dark"),
                         },
+                        {
+                            label: "Black",
+                            click: makeCommandClick("appearance-black"),
+                        },
                     ],
                 },
                 { type: "separator" },

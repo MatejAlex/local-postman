@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+    appearanceSchema,
     areSameUtf8Bytes,
     CANCELLED_MESSAGE,
     createFailureResponse,
@@ -7,7 +8,9 @@ import {
     createKeyValue,
     isCancelledResponse,
     newId,
+    toNativeThemeSource,
 } from "@shared/models"
+import { menuCommandSchema } from "@shared/ipc"
 import { getErrorMessage, SendError } from "@core/http"
 
 describe("ApiRequest equality", () => {
@@ -70,5 +73,17 @@ describe("ID generation", () => {
         expect(newId("group")).toMatch(/^group-\d{13}-[a-z0-9]{5}$/)
         expect(newId("req")).toMatch(/^req-\d{13}-[a-z0-9]{5}$/)
         expect(newId("h")).toMatch(/^h-\d{13}-[a-z0-9]{5}$/)
+    })
+})
+
+describe("Appearance", () => {
+    it("accepts black mode and maps it to dark for nativeTheme", () => {
+        expect(appearanceSchema.parse("black")).toBe("black")
+        expect(menuCommandSchema.parse("appearance-black")).toBe("appearance-black")
+
+        expect(toNativeThemeSource("system")).toBe("system")
+        expect(toNativeThemeSource("light")).toBe("light")
+        expect(toNativeThemeSource("dark")).toBe("dark")
+        expect(toNativeThemeSource("black")).toBe("dark")
     })
 })

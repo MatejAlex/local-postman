@@ -721,7 +721,7 @@
     position: fixed;
     inset: 0;
     z-index: 900;
-    background: rgba(0, 0, 0, 0.45);
+    background: var(--backdrop);
     display: flex;
     align-items: center;
     justify-content: center;

@@ -162,8 +162,14 @@ export const storageSnapshotSchema = z.object({
 })
 export type StorageSnapshot = z.infer<typeof storageSnapshotSchema>
 
-export const appearanceSchema = z.enum(["system", "light", "dark"])
+export const appearanceSchema = z.enum(["system", "light", "dark", "black"])
 export type Appearance = z.infer<typeof appearanceSchema>
+
+export type NativeThemeSource = "system" | "light" | "dark"
+
+export function toNativeThemeSource(appearance: Appearance): NativeThemeSource {
+    return appearance === "black" ? "dark" : appearance
+}
 
 export function newId(prefix: string): string {
     const ms = Date.now()

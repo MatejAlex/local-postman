@@ -8,7 +8,7 @@ import {
     sendNetworkPayloadSchema,
     setAppearancePayloadSchema,
 } from "@shared/ipc"
-import { type ApiResponse, type StorageSnapshot } from "@shared/models"
+import { toNativeThemeSource, type ApiResponse, type StorageSnapshot } from "@shared/models"
 import { sendWirePlan } from "@core/mcp"
 import { type FileStorage } from "./storage"
 import { ElectronNetTransport, RequestRegistry } from "./transport"
@@ -64,7 +64,7 @@ async function handleNetworkCancel(_event: IpcMainInvokeEvent, rawPayload: unkno
 
 async function handleSetAppearance(_event: IpcMainInvokeEvent, rawPayload: unknown): Promise<void> {
     const { appearance } = setAppearancePayloadSchema.parse(rawPayload)
-    nativeTheme.themeSource = appearance
+    nativeTheme.themeSource = toNativeThemeSource(appearance)
 }
 
 export function registerIpcHandlers(storage: FileStorage): void {
